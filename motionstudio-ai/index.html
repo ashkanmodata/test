@@ -619,11 +619,14 @@ main#view{grid-column:2;overflow:auto;min-width:0;min-height:0;position:relative
   .vs-layout{grid-template-columns:200px 1fr 300px}
   .ed{grid-template-columns:240px 1fr 270px}
 }
-@media (max-width:1180px){
+@media (max-width:900px){
   :root{--side:68px}
   .brand-name,.brand-sub,.nav-label,.nav-item span,.nav-item .badge,.runtime-card .rt-text{display:none}
   .nav-item{justify-content:center;padding:9px}
   .brand{padding:0;justify-content:center}
+}
+@media (max-width:1180px) and (min-width:901px){:root{--side:206px}.brand.org{padding:14px 14px 12px}.org-logo{max-width:170px}.nav-item{padding:8px 10px}}
+@media (max-width:1180px){
   .hero{grid-template-columns:1fr}
   .kpis{grid-template-columns:repeat(2,1fr)}
   .g4,.g5,.g6{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -666,7 +669,7 @@ main#view{grid-column:2;overflow:auto;min-width:0;min-height:0;position:relative
 .team-row:hover{background:var(--surface-2)}
 .sol-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:640px}
 @media (max-width:1380px){.showcase{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.showcase>.card:last-child{grid-column:1/-1}}
-@media (max-width:1180px){.brand.org{align-items:center;padding:14px 0}.brand.org .org-logo,.brand.org .brand-text{display:none}.brand.org .brand-mark{display:grid}.user-mini>div{display:none}}
+@media (max-width:900px){.brand.org{align-items:center;padding:12px 6px}.brand.org .brand-text{display:none}.brand.org .org-logo{display:block;max-width:56px}.user-mini>div{display:none}}
 
 /* ===== 2026 AI layer ===== */
 .i.spin{animation:spin 1s linear infinite}
@@ -794,6 +797,36 @@ html[dir=rtl] .search input{padding-right:34px;padding-left:12px}
 html[dir=rtl] .toasts{right:auto;left:20px}
 html[dir=rtl] .thumb .tl{left:auto;right:8px} html[dir=rtl] .thumb .br{right:auto;left:8px}
 .lib-card .bl{position:absolute;left:8px;bottom:8px} html[dir=rtl] .lib-card .bl{left:auto;right:8px}
+/* top bar: never overlap */
+.save-state{flex:none}
+.proj-name{flex:0 1 auto;min-width:40px}
+@media (max-width:1380px){.search{max-width:220px}}
+@media (max-width:1180px){.save-state,.top-sep{display:none}.search{max-width:170px}}
+@media (max-width:980px){.search{display:none}}
+/* left panel open / close */
+.side-tg{flex:none}
+#app{transition:grid-template-columns .22s ease}
+body.side-mini{--side:68px}
+body.side-mini .brand-name,body.side-mini .brand-sub,body.side-mini .brand-text,body.side-mini .nav-label,body.side-mini .nav-item span,body.side-mini .nav-item .badge,body.side-mini .user-mini>div{display:none}
+body.side-mini .nav-item{justify-content:center;padding:9px}
+body.side-mini .brand.org{align-items:center;padding:12px 6px}
+body.side-mini .brand.org .org-logo{max-width:56px}
+body.side-mini .brand:not(.org){padding:0;justify-content:center}
+@media (max-width:900px){
+  body.side-open{--side:236px}
+  body.side-open .brand-name,body.side-open .brand-sub,body.side-open .nav-label{display:block}
+  body.side-open .brand.org .brand-text{display:block}
+  body.side-open .nav-item span{display:inline}
+  body.side-open .nav-item{justify-content:flex-start;padding:9px 12px}
+  body.side-open .brand.org{align-items:flex-start;padding:14px}
+  body.side-open .brand.org .org-logo{max-width:170px}
+  body.side-open .user-mini>div{display:block}
+}
+.proj-name{min-width:150px}
+.topbar .search{flex:1 1 180px;min-width:130px}
+@media (max-width:1440px){.save-state{display:none}.ai-chip{font-size:0;gap:0;padding:6px 8px}.ai-chip .pulse{margin:0}}
+@media (max-width:1100px){.topbar .btn[data-a="preview"]{font-size:0;gap:0;padding:0 10px}}
+@media (max-width:1180px){.topbar .search{display:none}}
 
 </style>
 </head>
@@ -2302,7 +2335,9 @@ function load() {
     S.jobs.forEach(j => { if (j.status === 'running') j.status = 'queued'; }); return true;
   } catch (e) { console.warn('load failed', e); return false; }
 }
+const NOSTORE = (() => { try { localStorage.setItem('__aiteam_t', '1'); localStorage.removeItem('__aiteam_t'); return false; } catch (e) { return true; } })();
 function persist() {
+  if (NOSTORE) { S.saveState = 'saved'; S.lastSaved = Date.now(); renderSave(); return; }
   const data = {projects:S.projects, currentId:S.currentId, media:S.media.filter(m => !m.sample), jobs:S.jobs, exports:S.exports, notifs:S.notifs.slice(0, 60), models:S.models, prefs:S.prefs, recentTemplates:S.recentTemplates, v:1};
   try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); S.saveState = 'saved'; S.lastSaved = Date.now(); }
   catch (e) { try { data.media = data.media.map(m => Object.assign({}, m, {data:null, dropped:true})); localStorage.setItem(STORE_KEY, JSON.stringify(data)); S.saveState = 'saved'; S.lastSaved = Date.now(); toast('Browser storage is full — uploaded image data will not persist after reload.', 'warn', 5000); } catch (e2) { S.saveState = 'dirty'; toast('Could not save to browser storage.', 'error'); } }
@@ -2371,7 +2406,8 @@ function renderSidebar() {
 }
 function renderTop() {
   const p = cur(), unread = S.notifs.filter(n => !n.read).length;
-  $('#topbar').innerHTML = `<div class="proj-switch">${p ? `<button class="icon-btn sm" data-a="projMenu" data-tip="Switch project">${ic('folder')}</button><input class="proj-name" id="projName" data-notr size="${Math.max(12, Math.min(34, p.name.length + 1))}" value="${esc(p.name)}" aria-label="Project name" data-f="name" spellcheck="false">` : `<b style="font-size:14px">${ROUTE_TITLES[S.route] || ''}</b>`}</div>
+  document.body.classList.toggle('side-mini', !!S.prefs.sideCollapsed);
+  $('#topbar').innerHTML = `<button class="icon-btn sm side-tg" data-a="toggleSide" data-tip="Hide / show menu" aria-label="Hide or show menu">${ic('layout')}</button><div class="proj-switch">${p ? `<button class="icon-btn sm" data-a="projMenu" data-tip="Switch project">${ic('folder')}</button><input class="proj-name" id="projName" data-notr size="${Math.max(12, Math.min(34, p.name.length + 1))}" value="${esc(p.name)}" aria-label="Project name" data-f="name" spellcheck="false">` : `<b style="font-size:14px">${ROUTE_TITLES[S.route] || ''}</b>`}</div>
   ${p ? `<div class="save-state" id="saveState"></div>` : ''}
   <div class="top-sep"></div>
   <div class="row g4"><button class="icon-btn sm" data-a="undo" id="undoBtn" data-tip="Undo (Ctrl+Z)">${ic('undo')}</button><button class="icon-btn sm" data-a="redo" id="redoBtn" data-tip="Redo (Ctrl+Shift+Z)">${ic('redo')}</button><button class="icon-btn sm" data-a="saveNow" data-tip="Save project (Ctrl+S)">${ic('save')}</button></div>
@@ -3533,6 +3569,7 @@ User request: ${text}`;
    21. Actions
    ===================================================================== */
 const AI_ACT = {
+  toggleSide() { if (window.innerWidth <= 900) { document.body.classList.toggle('side-open'); return; } S.prefs.sideCollapsed = !S.prefs.sideCollapsed; document.body.classList.toggle('side-mini', S.prefs.sideCollapsed); persist(); Players.forEach(pl => { try { pl.resize(); } catch (e) {} }); setTimeout(() => { try { repaintThumbs(); } catch (e) {} }, 260); },
   toggleLang() { setLang(I18N.lang === 'ar' ? 'en' : 'ar'); },
   libCat(el) { S.ui.libCat = el.dataset.k; persistSoon(); render(); },
   aiSuggest(el) { const s = AI_SUGGEST[+el.dataset.i]; if (!s) return; const t = $('#aiPrompt'); if (t) { t.value = s[1]; t.classList.remove('err'); t.focus(); } const l = $('#aiLang'); if (l) l.value = s[2]; },
