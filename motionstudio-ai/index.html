@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MotionStudio AI — Video &amp; Animation Production Studio</title>
+<meta name="claude:search" content="MotionStudio AI is an enterprise video and animation studio prototype that turns PowerPoint, PDF, Word, text, prompts and images into narrated videos. Users move through a 10-step workflow covering content analysis, script, storyboard, visual generation, voice, a multi-track timeline editor, settings and a simulated render. It has a light, premium interface with blue and gold accents, like a desktop video editor or presentation-to-video tool. All AI generation is simulated in the browser.">
 <meta name="description" content="MotionStudio AI — interactive prototype of an AI video and animation production studio. Demo mode: all AI generation is simulated in the browser.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231E4FD8'/%3E%3Cpath d='M11 9v14l12-7z' fill='white'/%3E%3Ccircle cx='24' cy='8' r='3' fill='%23C9A24B'/%3E%3C/svg%3E">
 <style>
@@ -692,12 +693,24 @@ const setPath = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); c
 const words = s => (String(s || '').trim().match(/\S+/g) || []).length;
 const sentences = s => (String(s || '').replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+["”’)]*|[^.!?]+$/g) || []).map(x => x.trim()).filter(Boolean);
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+// In the Claude artifact viewer, files go through the platform "downloads" capability
+// (the viewer confirms each save); opened directly, a normal browser download is used.
+const HOSTED = (() => { try { return !!(window.claude && typeof window.claude.use === 'function'); } catch (e) { return false; } })();
+let _dlNS;
+async function hostedSave(name, blob) {
+  try { if (_dlNS === undefined) _dlNS = await window.claude.use('downloads'); } catch (e) { _dlNS = null; }
+  if (!_dlNS) { toast('Saving files is not available in this view. Open index.html directly in a browser to download “' + name + '”.', 'warn', 6000); return false; }
+  try { await _dlNS.save({filename:name, data:blob}); toast('Saved ' + name, 'success'); return true; }
+  catch (e) { const c = e && e.code; toast(c === 'declined' ? 'Download cancelled.' : c === 'rejected_extension' || c === 'extension_not_enabled' ? 'This viewer cannot save .' + name.split('.').pop() + ' files. Open index.html directly in a browser to download it.' : c === 'rate_limited' ? 'Another save is waiting for confirmation — try again in a moment.' : 'The file could not be saved in this view.', c === 'declined' ? 'info' : 'warn', 6000); return false; }
+}
 const download = (name, data, mime = 'application/octet-stream') => {
   const blob = data instanceof Blob ? data : new Blob([data], {type: mime});
+  if (HOSTED) { hostedSave(name, blob); return blob.size; }
   const url = URL.createObjectURL(blob); const a = document.createElement('a');
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000); return blob.size;
 };
+const dlDone = (msg, type = 'success') => { if (!HOSTED) toast(msg, type); };
 const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 48) || 'project';
 
@@ -2729,15 +2742,15 @@ async function recordWebM(p) {
   await new Promise(res => { const step = () => { if (Rec.cancel) return res(); const T = (performance.now() - t0) / 1000; drawFrame(ctx, W, H, p, Math.min(T, dur - .001)); const b = $('#recBar'), tx = $('#recTxt'); if (b) b.style.width = Math.min(100, T / dur * 100) + '%'; if (tx) tx.textContent = 'Recording ' + fmtTC(Math.min(T, dur)); if (T >= dur) return res(); requestAnimationFrame(step); }; requestAnimationFrame(step); });
   await new Promise(r => { rec.onstop = r; rec.stop(); }); if (dest) Music.stop(); Rec.active = false;
   if (Rec.cancel) { toast('Recording cancelled.', 'info'); return; }
-  closeModal(); const blob = new Blob(chunks, {type:'video/webm'}); const name = slug(p.name) + '_demo_render.webm'; download(name, blob); logExport(p, name, 'webm', blob.size, {session:true}); toast('Demo WebM saved (' + fmtSize(blob.size) + ').', 'success');
+  closeModal(); const blob = new Blob(chunks, {type:'video/webm'}); const name = slug(p.name) + '_demo_render.webm'; download(name, blob); logExport(p, name, 'webm', blob.size, {session:true}); dlDone('Demo WebM saved (' + fmtSize(blob.size) + ').');
 }
 function doExport(kind, p, lang) {
   p = p || cur(); if (!p) return; const base = slug(p.name);
-  if (kind === 'json') { const n = base + '_project.json'; logExport(p, n, 'json', download(n, projectJSON(p), 'application/json')); toast('Project JSON downloaded.', 'success'); }
-  if (kind === 'srt') { const s = buildSRT(p, lang || 'en'); if (!s.trim()) { toast(lang === 'ar' ? 'No Arabic narration available.' : 'No narration to subtitle.', 'warn'); return; } const n = base + (lang === 'ar' ? '_ar' : '') + '.srt'; logExport(p, n, 'srt', download(n, '﻿' + s, 'application/x-subrip')); toast('Subtitles (SRT) downloaded.', 'success'); }
-  if (kind === 'storyboard') { const n = base + '_storyboard.html'; logExport(p, n, 'html', download(n, storyboardHTML(p), 'text/html')); toast('Storyboard document downloaded.', 'success'); }
+  if (kind === 'json') { const n = base + '_project.json'; logExport(p, n, 'json', download(n, projectJSON(p), 'application/json')); dlDone('Project JSON downloaded.'); }
+  if (kind === 'srt') { const s = buildSRT(p, lang || 'en'); if (!s.trim()) { toast(lang === 'ar' ? 'No Arabic narration available.' : 'No narration to subtitle.', 'warn'); return; } const n = base + (lang === 'ar' ? '_ar' : '') + '.srt'; logExport(p, n, 'srt', download(n, '﻿' + s, 'application/x-subrip')); dlDone('Subtitles (SRT) downloaded.'); }
+  if (kind === 'storyboard') { const n = base + '_storyboard.html'; logExport(p, n, 'html', download(n, storyboardHTML(p), 'text/html')); dlDone('Storyboard document downloaded.'); }
   if (kind === 'print') { const w = window.open('', '_blank'); if (!w) { toast('Pop-up blocked — downloading the HTML storyboard instead (print it to PDF).', 'warn', 4500); return doExport('storyboard', p); } w.document.write(storyboardHTML(p, true)); w.document.close(); logExport(p, base + '_storyboard.pdf (print)', 'pdf', 0); }
-  if (kind === 'thumb') { const sc = p.scenes[0]; if (!sc) return; const [aw, ah] = aspectWH(p.settings.aspect); const W = aw >= ah ? 1280 : 720, H = Math.round(W * ah / aw); const c = document.createElement('canvas'); c.width = W; c.height = H; drawFrame(c.getContext('2d'), W, H, p, Math.min(3, totalDur(p) / 4), {watermark:true, previewSubs:false, subs:false}); c.toBlob(b => { const n = base + '_thumbnail.png'; download(n, b); logExport(p, n, 'png', b.size); toast('Thumbnail PNG downloaded.', 'success'); }, 'image/png'); }
+  if (kind === 'thumb') { const sc = p.scenes[0]; if (!sc) return; const [aw, ah] = aspectWH(p.settings.aspect); const W = aw >= ah ? 1280 : 720, H = Math.round(W * ah / aw); const c = document.createElement('canvas'); c.width = W; c.height = H; drawFrame(c.getContext('2d'), W, H, p, Math.min(3, totalDur(p) / 4), {watermark:true, previewSubs:false, subs:false}); c.toBlob(b => { const n = base + '_thumbnail.png'; download(n, b); logExport(p, n, 'png', b.size); dlDone('Thumbnail PNG downloaded.'); }, 'image/png'); }
 }
 
 /* =====================================================================
@@ -2832,7 +2845,7 @@ const ACT = {
 
   /* data management */
   importJSON() { openPicker('json'); },
-  exportAll() { const n = 'motionstudio_projects_' + new Date().toISOString().slice(0, 10) + '.json'; const sz = download(n, JSON.stringify({format:'motionstudio.workspace', version:1, exported:new Date().toISOString(), note:'Demo projects from the MotionStudio AI prototype. Visuals and narration are simulated.', projects:S.projects}, null, 2), 'application/json'); S.exports.unshift({id:uid('ex'), name:n, pid:S.currentId, fmt:'json', size:sz, date:Date.now()}); persistSoon(); toast(`Exported ${S.projects.length} projects.`, 'success'); },
+  exportAll() { const n = 'motionstudio_projects_' + new Date().toISOString().slice(0, 10) + '.json'; const sz = download(n, JSON.stringify({format:'motionstudio.workspace', version:1, exported:new Date().toISOString(), note:'Demo projects from the MotionStudio AI prototype. Visuals and narration are simulated.', projects:S.projects}, null, 2), 'application/json'); S.exports.unshift({id:uid('ex'), name:n, pid:S.currentId, fmt:'json', size:sz, date:Date.now()}); persistSoon(); dlDone(`Exported ${S.projects.length} projects.`); },
   async resetSamples() { if (!await confirmDlg('Restore sample projects?', 'The five sample projects will be reset to their original state. Your own projects are kept.', 'Restore samples')) return; const fresh = sampleProjects().map(normalizeProject); fresh.forEach(f => { const i = S.projects.findIndex(p => p.id === f.id); if (i >= 0) S.projects[i] = f; else S.projects.push(f); }); persist(); render(); toast('Sample projects restored.', 'success'); },
   async resetAll() { if (!await confirmDlg('Reset all demo data?', 'This removes every project, upload, render job and export record stored by MotionStudio in this browser, then reloads the samples.', 'Reset everything', true)) return; localStorage.removeItem(STORE_KEY); Hist.u = []; Hist.r = []; seedAll(); genSampleMedia(); persist(); go('home'); toast('Workspace reset to sample data.', 'success'); },
 
@@ -2851,7 +2864,7 @@ const ACT = {
   async mediaDelete(el) { const m = S.media.find(x => x.id === el.dataset.id); if (!m) return; const used = S.projects.filter(p => p.scenes.some(s => s.image === m.id) || p.settings.logoImg === m.id || p.timeline.assets.some(a => a.media === m.id)); if (!await confirmDlg('Delete image?', `“${esc(m.name)}” will be removed from the library.${used.length ? ` It is used in ${used.length} project${used.length > 1 ? 's' : ''}; those scenes will show a placeholder.` : ''}`, 'Delete', true)) return; S.media = S.media.filter(x => x.id !== m.id); persist(); render(); toast('Image deleted', 'success', 1500); },
   musicPreview(el) { const m = el.dataset.m; if (!m || m === 'None') { toast('No music track selected.', 'info'); return; } const on = Music.name === m; if (on || Music.name) Music.stop(); if (!on) { if (!Music.start(m, .35)) { toast('Web Audio is not available in this browser.', 'error'); return; } toast(`Previewing “${m}” — synthesised music bed (demo).`, 'info', 2000); }
     $$('[data-a="musicPreview"]').forEach(b => { const playing = Music.name && b.dataset.m === Music.name; const hasLabel = b.textContent.trim().length > 0; b.innerHTML = ic(playing ? 'stop' : (b.closest('.ed-pane') ? 'play' : hasLabel ? 'music' : 'play')) + (hasLabel ? (playing ? 'Stop' : (b.closest('.card .pb') ? 'Play' : 'Preview')) : ''); }); },
-  downloadStill(el) { const p = getProject(el.dataset.pid), sc = p && sceneById(p, el.dataset.sid); if (!sc) return; const c = sceneStill(p, sc, 1280, 720, Math.min(3, sc.duration * .6), {}); c.toBlob(b => { const n = slug(p.name) + '_' + slug(sc.heading) + '_demo_still.png'; download(n, b); logExport(p, n, 'png', b.size); toast('Demo still downloaded.', 'success'); }, 'image/png'); },
+  downloadStill(el) { const p = getProject(el.dataset.pid), sc = p && sceneById(p, el.dataset.sid); if (!sc) return; const c = sceneStill(p, sc, 1280, 720, Math.min(3, sc.duration * .6), {}); c.toBlob(b => { const n = slug(p.name) + '_' + slug(sc.heading) + '_demo_still.png'; download(n, b); logExport(p, n, 'png', b.size); dlDone('Demo still downloaded.'); }, 'image/png'); },
 
   /* render queue & exports */
   jobPause(el) { const j = S.jobs.find(x => x.id === el.dataset.id); if (!j) return; j.status = 'paused'; j.note = 'Paused by user.'; persistSoon(); render(); },
