@@ -2120,7 +2120,7 @@ ART.presenter = (ctx, W, H, t, d, pal, sc, r, u) => {
   const s = Math.min(W, H) * .2; drawPresenter(ctx, W * .72, H * .48, s, t, pal);
   animText(ctx, sc.onScreen || sc.heading, W * .07, H * .3, Math.min(u * 3.6, W * .04), pal.fg, sc.animation || 'Fade up', seg(t, .3, 1.5), {maxW:W * .44, weight:750});
   (sc.bullets || []).slice(0, 4).forEach((b, i) => { const k = seg(t, 1.4 + i * .5, 1.9 + i * .5); if (!k) return; ctx.globalAlpha = k; ctx.fillStyle = pal.acc2; ctx.beginPath(); ctx.arc(W * .08, H * (.5 + i * .09) - u * .5, u * .55, 0, 7); ctx.fill(); txt(ctx, b, W * .08 + u * 2, H * (.5 + i * .09), u * 1.7, pal.fg, 550); ctx.globalAlpha = 1; });
-  const lk = easeOut(seg(t, .6, 1.2)); ctx.fillStyle = al(pal.dark ? '#000000' : '#FFFFFF', .55); rr(ctx, W * .56, H * .82, W * .32 * lk, u * 5, u * .6); ctx.fill(); ctx.fillStyle = pal.acc2; ctx.fillRect(W * .56, H * .82, u * .5, u * 5); if (lk > .6) { txt(ctx, 'AI Presenter', W * .56 + u * 1.6, H * .82 + u * 2.2, u * 1.35, pal.fg, 700); txt(ctx, 'Demo avatar · character animation simulated', W * .56 + u * 1.6, H * .82 + u * 4, u * .95, pal.soft, 500); }
+  const lk = easeOut(seg(t, .6, 1.2)); ctx.fillStyle = al(pal.dark ? '#000000' : '#FFFFFF', .85); rr(ctx, W * .56, H * .82, W * .32 * lk, u * 5, u * .6); ctx.fill(); ctx.fillStyle = pal.acc2; ctx.fillRect(W * .56, H * .82, u * .5, u * 5); if (lk > .6) { txt(ctx, 'AI Presenter', W * .56 + u * 1.6, H * .82 + u * 2.2, u * 1.35, pal.fg, 700); txt(ctx, 'Demo avatar · character animation simulated', W * .56 + u * 1.6, H * .82 + u * 4, u * .95, pal.soft, 500); }
 };
 ART.news = (ctx, W, H, t, d, pal, sc, r, u, p) => {
   ctx.fillStyle = '#0A1630'; ctx.fillRect(0, 0, W, H);
@@ -4678,6 +4678,129 @@ function onRenderDone(j) {
 }
 const _ujd0 = updateJobDOM;
 updateJobDOM = function (j) { _ujd0(j); const el = $('#jobCurStage'); if (el && S.currentId === j.pid) { el.textContent = STAGES[j.stage]; if (I18N.lang === 'ar') trApply(el.parentNode); } };
+/* =====================================================================
+   21. Project looks — every project gets its own colour theme, and the
+       light styles (2D, Minimalist, Isometric, Cartoon) render as bright
+       infographics instead of the dark realistic set. Presenters match
+       the person: female presenters wear abaya and shayla, some male
+       presenters wear kandura and ghutra.
+   ===================================================================== */
+const LOOKS = {
+  p_aiteam_portfolio:{acc:'#4D82FF', acc2:'#D4AF63', tint:'#0A1938'},
+  p_aiteam_team:{acc:'#B8913A', acc2:'#1E4FD8', tint:'#4A3610'},
+  p_cpgpt:{acc:'#9B7BFF', acc2:'#34D2C4', tint:'#3B1D8F'},
+  p_masar:{acc:'#0E9F6E', acc2:'#F59E0B', tint:'#0B4A35'},
+  p_hr:{acc:'#DB2777', acc2:'#0EA5E9', tint:'#5A0F33'},
+  p_interview:{acc:'#6D4FD8', acc2:'#E2A93B', tint:'#2E1F66'},
+  p_security:{acc:'#E2574C', acc2:'#7FB2D9', tint:'#5A1414'},
+  p_uae_trade:{acc:'#E3A857', acc2:'#2BB3C0', tint:'#6B3A10'},
+  p_logistics:{acc:'#EA7A1A', acc2:'#1E6FD9', tint:'#6B330A'},
+  p_courier:{acc:'#D97706', acc2:'#0E7490', tint:'#5C3305'},
+  p_customs:{acc:'#9F1239', acc2:'#C9A227', tint:'#4C0A1E'},
+  p_coldchain:{acc:'#38BDF8', acc2:'#A5F3FC', tint:'#0B4A6F'},
+  p_heatsafety:{acc:'#E8590C', acc2:'#0EA5E9', tint:'#6B2A06'},
+  p_infosec:{acc:'#06B6D4', acc2:'#F2C14E', tint:'#063A4A'},
+  p_scams:{acc:'#DC2626', acc2:'#2563EB', tint:'#5B0F0F'},
+  p_physical:{acc:'#B45309', acc2:'#334155', tint:'#4A2A08'},
+  p_emergency:{acc:'#EF4444', acc2:'#FBBF24', tint:'#5B0E0E'},
+  p_cyber:{acc:'#7C3AED', acc2:'#10B981', tint:'#2E1065'},
+  p_abudhabi:{acc:'#C8963E', acc2:'#2E8BC0', tint:'#5A3A12'},
+};
+const LOOK_POOL = Object.values(LOOKS);
+const LIGHT_ST = new Set(['2d', 'minimal', 'isometric', 'cartoon']);
+function lookFor(p) { if (!p || !p.id) return null; return LOOKS[p.id] || LOOK_POOL[hash(p.id) % LOOK_POOL.length]; }
+function lookPal(base, lk) {
+  const th = Object.assign({}, base, {acc:lk.acc, acc2:lk.acc2});
+  if (!base.dark) { th.bg = [mix('#FFFFFF', lk.acc, .05), mix('#FFFFFF', lk.acc, .17)]; th.soft = mix('#7C8799', lk.acc, .3); }
+  else { th.bg = [mix(base.bg[0], lk.tint, .55), mix(base.bg[1], lk.tint, .65)]; th.soft = mix('#AEB8C8', lk.acc, .25); }
+  return th;
+}
+const _dsLook = drawScene;
+drawScene = function (ctx, W, H, p, sc, t, o = {}) {
+  const lk = lookFor(p); if (!lk || !sc) return _dsLook(ctx, W, H, p, sc, t, o);
+  const k0 = sc.style || p.visualStyle, k = VSTYLES[k0] ? k0 : 'corporate', base = VSTYLES[k], light = !base.dark;
+  const st = p.settings || {}, autoFlat = light && st.realBg === undefined && p.settings;
+  VSTYLES[k] = lookPal(base, lk); if (autoFlat) st.realBg = false;
+  try { _dsLook(ctx, W, H, p, sc, t, o); } finally { VSTYLES[k] = base; if (autoFlat) delete st.realBg; }
+  if (!light && !o.flat && (st.realBg !== false)) { ctx.save(); ctx.globalCompositeOperation = 'color'; ctx.globalAlpha = .16; ctx.fillStyle = lk.tint; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = .22; ctx.fillStyle = lk.acc; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+};
+
+/* ---------- presenters ---------- */
+const PRES = {g:'m', att:'suit'};
+const FEM_RX = /\b(meera|yasmeen|yasmin|fatima|mariam|maryam|aisha|noura|layla|sara|hessa|shamma|amna|reem|female)\b|ميرا|ياسمين|فاطمة|مريم|عائشة|نورة|ليلى|سارة/i;
+const MALE_RX = /\b(sameer|abdul ?rahman|askan|ahmed|mohammed|khalid|omar|saeed|rashid|hamdan|male)\b|سمير|عبد ?الرحمن|أحمد|محمد|خالد|عمر|سعيد|راشد|حمدان/i;
+function presFor(p, sc) {
+  const s = [sc.heading, sc.onScreen, sc.arHead].join(' '); let g = FEM_RX.test(s) ? 'f' : MALE_RX.test(s) ? 'm' : (p && voGender(p.voice)) || 'm';
+  const att = g === 'f' ? 'abaya' : /abdul ?rahman|askan|عبد ?الرحمن|أسكان/i.test(s) ? 'kandura' : /sameer|سمير/i.test(s) ? 'suit' : hash(String(p && p.id) + '|' + (sc.heading || '')) % 2 ? 'kandura' : 'suit';
+  return {g, att};
+}
+const _artPres = ART.presenter, _artNews = ART.news;
+ART.presenter = (ctx, W, H, t, d, pal, sc, r, u, p) => { Object.assign(PRES, presFor(p, sc)); try { return _artPres(ctx, W, H, t, d, pal, sc, r, u, p); } finally { PRES.g = 'm'; PRES.att = 'suit'; } };
+ART.news = (ctx, W, H, t, d, pal, sc, r, u, p) => { Object.assign(PRES, presFor(p, sc)); try { return _artNews(ctx, W, H, t, d, pal, sc, r, u, p); } finally { PRES.g = 'm'; PRES.att = 'suit'; } };
+const _drawPres0 = drawPresenter;
+drawPresenter = function (ctx, x, y, s, t, pal) { if (PRES.att === 'abaya') return drawPresenterF(ctx, x, y, s, t, pal); if (PRES.att === 'kandura') return drawPresenterK(ctx, x, y, s, t, pal); return _drawPres0(ctx, x, y, s, t, pal); };
+
+function presShadow(ctx, x, y, s) { ctx.save(); ctx.filter = 'blur(' + (s * .12).toFixed(1) + 'px)'; ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x + s * .1, y + s * 1.6, s * 1.25, s * 1.1, 0, 0, 7); ctx.fill(); ctx.restore(); }
+function presBody(ctx, x, y, s, br, w) { ctx.beginPath(); ctx.moveTo(x - s * 1.32 * w, y + s * 2.5); ctx.bezierCurveTo(x - s * 1.3 * w, y + s * 1.05 + br, x - s * 1.0 * w, y + s * .64, x - s * .3, y + s * .54); ctx.lineTo(x + s * .3, y + s * .54); ctx.bezierCurveTo(x + s * 1.0 * w, y + s * .64, x + s * 1.3 * w, y + s * 1.05 + br, x + s * 1.32 * w, y + s * 2.5); ctx.closePath(); }
+function presEyes(ctx, s, t, lash) {
+  const blink = (t % 3.6) < .13 ? .12 : 1;
+  [-1, 1].forEach(sd => { ctx.fillStyle = '#F2EEEA'; ctx.beginPath(); ctx.ellipse(sd * s * .15, -s * .09, s * .068, s * .034 * blink, 0, 0, 7); ctx.fill(); if (blink > .5) { ctx.fillStyle = '#3A2618'; ctx.beginPath(); ctx.arc(sd * s * .15, -s * .09, s * .03, 0, 7); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(sd * s * .15 - s * .01, -s * .1, s * .008, 0, 7); ctx.fill(); }
+    ctx.strokeStyle = lash ? '#1A120E' : 'rgba(60,35,25,.6)'; ctx.lineWidth = s * (lash ? .022 : .012); ctx.beginPath(); ctx.ellipse(sd * s * .15, -s * .09, s * .072, s * .04 * blink, 0, Math.PI, 0); ctx.stroke();
+    if (lash) { ctx.beginPath(); ctx.moveTo(sd * s * .222, -s * .095); ctx.lineTo(sd * s * .245, -s * .115); ctx.stroke(); } });
+}
+function presMouth(ctx, s, t, lip) {
+  const talk = Math.max(0, Math.sin(t * 11) * Math.sin(t * 2.3) * .5 + .3);
+  ctx.fillStyle = '#5A2A24'; ctx.beginPath(); ctx.ellipse(0, s * .25, s * .09, s * (.014 + .05 * talk), 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = lip || '#8A4E42'; ctx.lineWidth = s * (lip ? .03 : .02); ctx.beginPath(); ctx.moveTo(-s * .1, s * .245); ctx.quadraticCurveTo(0, s * .222, s * .1, s * .245); ctx.stroke();
+  if (lip) { ctx.lineWidth = s * .025; ctx.beginPath(); ctx.moveTo(-s * .08, s * .262 + s * .05 * talk); ctx.quadraticCurveTo(0, s * .29 + s * .05 * talk, s * .08, s * .262 + s * .05 * talk); ctx.stroke(); }
+}
+function presNose(ctx, s) { ctx.strokeStyle = 'rgba(110,70,50,.55)'; ctx.lineWidth = s * .018; ctx.beginPath(); ctx.moveTo(-s * .01, -s * .06); ctx.quadraticCurveTo(-s * .05, s * .08, -s * .06, s * .1); ctx.quadraticCurveTo(0, s * .13, s * .06, s * .1); ctx.stroke(); }
+
+/* female presenter: black abaya with gold trim and a black shayla */
+function drawPresenterF(ctx, x, y, s, t, pal) {
+  const skin = '#D2A07F', skinL = '#E6BFA2', skinD = '#A8745A', br = Math.sin(t * 1.6) * s * .012, nod = Math.sin(t * 1.15) * s * .016, tilt = Math.sin(t * .7) * .022, gold = pal.acc2 || '#D4AF63';
+  ctx.save(); presShadow(ctx, x, y, s);
+  const ag = ctx.createLinearGradient(x - s * 1.3, 0, x + s * 1.3, 0); ag.addColorStop(0, '#07080B'); ag.addColorStop(.45, '#1F2128'); ag.addColorStop(.7, '#15171C'); ag.addColorStop(1, '#060709');
+  ctx.fillStyle = ag; presBody(ctx, x, y, s, br, .96); ctx.fill();
+  ctx.strokeStyle = al(gold, .75); ctx.lineWidth = s * .03; [-1, 1].forEach(sd => { ctx.beginPath(); ctx.moveTo(x + sd * s * .1, y + s * .7); ctx.quadraticCurveTo(x + sd * s * .16, y + s * 1.5, x + sd * s * .2, y + s * 2.5); ctx.stroke(); });
+  ctx.strokeStyle = al(gold, .35); ctx.lineWidth = s * .012; for (let i = 0; i < 6; i++) { const yy = y + s * (.9 + i * .26); ctx.beginPath(); ctx.arc(x - s * .14, yy, s * .025, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(x + s * .15, yy, s * .025, 0, 7); ctx.stroke(); }
+  ctx.translate(x, y + nod); ctx.rotate(tilt);
+  const sh = ctx.createLinearGradient(0, -s * .75, 0, s * .9); sh.addColorStop(0, '#202228'); sh.addColorStop(1, '#121318');
+  ctx.fillStyle = sh; ctx.beginPath(); ctx.moveTo(-s * .5, -s * .1); ctx.quadraticCurveTo(-s * .56, -s * .72, 0, -s * .74); ctx.quadraticCurveTo(s * .56, -s * .72, s * .5, -s * .1); ctx.quadraticCurveTo(s * .56, s * .45, s * .8, s * .78); ctx.quadraticCurveTo(0, s * 1.05, -s * .8, s * .78); ctx.quadraticCurveTo(-s * .56, s * .45, -s * .5, -s * .1); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = s * .02; ctx.beginPath(); ctx.arc(-s * .08, -s * .36, s * .36, -2.7, -1.6); ctx.stroke();
+  const fg = ctx.createRadialGradient(-s * .1, -s * .18, s * .05, 0, -s * .02, s * .55); fg.addColorStop(0, skinL); fg.addColorStop(.55, skin); fg.addColorStop(1, skinD); ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(0, -s * .03, s * .33, s * .45, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#2A1A12'; ctx.beginPath(); ctx.moveTo(-s * .33, -s * .2); ctx.quadraticCurveTo(-s * .3, -s * .44, 0, -s * .45); ctx.quadraticCurveTo(s * .3, -s * .44, s * .33, -s * .2); ctx.quadraticCurveTo(s * .2, -s * .36, 0, -s * .36); ctx.quadraticCurveTo(-s * .2, -s * .36, -s * .33, -s * .2); ctx.fill();
+  ctx.fillStyle = '#121317'; ctx.beginPath(); ctx.moveTo(-s * .4, -s * .18); ctx.quadraticCurveTo(-s * .38, -s * .56, 0, -s * .57); ctx.quadraticCurveTo(s * .38, -s * .56, s * .4, -s * .18); ctx.quadraticCurveTo(s * .3, -s * .46, 0, -s * .47); ctx.quadraticCurveTo(-s * .3, -s * .46, -s * .4, -s * .18); ctx.fill();
+  ctx.strokeStyle = '#2A1A12'; ctx.lineCap = 'round'; ctx.lineWidth = s * .025; [-1, 1].forEach(sd => { ctx.beginPath(); ctx.moveTo(sd * s * .07, -s * .19); ctx.quadraticCurveTo(sd * s * .15, -s * .245 - Math.max(0, Math.sin(t * 2.3)) * s * .012, sd * s * .24, -s * .19); ctx.stroke(); });
+  presEyes(ctx, s, t, true); presNose(ctx, s);
+  [-1, 1].forEach(sd => glow(ctx, sd * s * .19, s * .08, s * .09, '#E87A6A', .18));
+  presMouth(ctx, s, t, '#A2483F');
+  ctx.restore();
+}
+
+/* male presenter in kandura and ghutra with agal */
+function drawPresenterK(ctx, x, y, s, t, pal) {
+  const skin = '#C08A66', skinL = '#D9A988', skinD = '#946146', br = Math.sin(t * 1.6) * s * .012, nod = Math.sin(t * 1.15) * s * .018, tilt = Math.sin(t * .7) * .025;
+  ctx.save(); presShadow(ctx, x, y, s);
+  const kg = ctx.createLinearGradient(x - s * 1.3, 0, x + s * 1.3, 0); kg.addColorStop(0, '#BFC5CE'); kg.addColorStop(.4, '#F7F8FA'); kg.addColorStop(.7, '#E4E8EE'); kg.addColorStop(1, '#AEB5C0');
+  ctx.fillStyle = kg; presBody(ctx, x, y, s, br, 1); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,130,145,.35)'; ctx.lineWidth = s * .012; ctx.beginPath(); ctx.moveTo(x, y + s * .62); ctx.lineTo(x, y + s * 1.25); ctx.stroke();
+  ctx.fillStyle = '#E9EDF2'; ctx.beginPath(); ctx.ellipse(x, y + s * .6, s * .2, s * .07, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#D9DEE5'; ctx.lineWidth = s * .03; ctx.beginPath(); ctx.moveTo(x + s * .02, y + s * .64); ctx.quadraticCurveTo(x + s * .05, y + s * .95, x + s * .02, y + s * 1.25); ctx.stroke(); ctx.fillStyle = '#E3E7ED'; ctx.beginPath(); ctx.ellipse(x + s * .02, y + s * 1.3, s * .035, s * .07, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = vg(ctx, y + s * .15, y + s * .62, [[0, skinD], [.5, skin], [1, skinD]]); ctx.fillRect(x - s * .17, y + s * .15, s * .34, s * .45);
+  ctx.fillStyle = '#EEF1F5'; ctx.beginPath(); ctx.ellipse(x, y + s * .58, s * .24, s * .09, 0, 0, 7); ctx.fill();
+  ctx.translate(x, y + nod); ctx.rotate(tilt);
+  const gh = ctx.createLinearGradient(-s * .6, 0, s * .6, 0); gh.addColorStop(0, '#D5DAE1'); gh.addColorStop(.5, '#FFFFFF'); gh.addColorStop(1, '#CDD3DB');
+  ctx.fillStyle = gh; ctx.beginPath(); ctx.moveTo(-s * .5, -s * .25); ctx.quadraticCurveTo(-s * .54, -s * .76, 0, -s * .78); ctx.quadraticCurveTo(s * .54, -s * .76, s * .5, -s * .25); ctx.quadraticCurveTo(s * .6, s * .3, s * .9, s * .95); ctx.lineTo(s * .42, s * .95); ctx.quadraticCurveTo(s * .38, s * .3, s * .36, -s * .05); ctx.lineTo(-s * .36, -s * .05); ctx.quadraticCurveTo(-s * .38, s * .3, -s * .42, s * .95); ctx.lineTo(-s * .9, s * .95); ctx.quadraticCurveTo(-s * .6, s * .3, -s * .5, -s * .25); ctx.fill();
+  ctx.strokeStyle = 'rgba(140,150,165,.35)'; ctx.lineWidth = s * .012; [-1, 1].forEach(sd => { ctx.beginPath(); ctx.moveTo(sd * s * .44, -s * .1); ctx.quadraticCurveTo(sd * s * .52, s * .4, sd * s * .7, s * .9); ctx.stroke(); });
+  const fg = ctx.createRadialGradient(-s * .12, -s * .2, s * .05, 0, -s * .02, s * .6); fg.addColorStop(0, skinL); fg.addColorStop(.55, skin); fg.addColorStop(1, skinD); ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(0, -s * .03, s * .36, s * .48, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(30,20,15,.7)'; ctx.beginPath(); ctx.moveTo(-s * .34, s * .0); ctx.quadraticCurveTo(-s * .32, s * .38, 0, s * .46); ctx.quadraticCurveTo(s * .32, s * .38, s * .34, s * .0); ctx.quadraticCurveTo(s * .28, s * .22, s * .13, s * .23); ctx.quadraticCurveTo(0, s * .17, -s * .13, s * .23); ctx.quadraticCurveTo(-s * .28, s * .22, -s * .34, s * .0); ctx.fill();
+  ctx.fillStyle = gh; ctx.beginPath(); ctx.moveTo(-s * .42, -s * .2); ctx.quadraticCurveTo(-s * .4, -s * .6, 0, -s * .62); ctx.quadraticCurveTo(s * .4, -s * .6, s * .42, -s * .2); ctx.quadraticCurveTo(s * .3, -s * .4, 0, -s * .41); ctx.quadraticCurveTo(-s * .3, -s * .4, -s * .42, -s * .2); ctx.fill();
+  ctx.strokeStyle = '#111214'; ctx.lineWidth = s * .055; ctx.beginPath(); ctx.ellipse(0, -s * .6, s * .4, s * .1, 0, Math.PI * 1.02, Math.PI * 1.98); ctx.stroke(); ctx.lineWidth = s * .045; ctx.beginPath(); ctx.ellipse(0, -s * .53, s * .43, s * .1, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+  ctx.strokeStyle = '#1E1510'; ctx.lineCap = 'round'; ctx.lineWidth = s * .04; [-1, 1].forEach(sd => { ctx.beginPath(); ctx.moveTo(sd * s * .07, -s * .2); ctx.quadraticCurveTo(sd * s * .16, -s * .24 - Math.max(0, Math.sin(t * 2.3)) * s * .015, sd * s * .26, -s * .19); ctx.stroke(); });
+  presEyes(ctx, s, t, false); presNose(ctx, s); presMouth(ctx, s, t);
+  ctx.restore();
+}
 
 /* =====================================================================
    17. Actions — every data-a in the UI maps to a handler here
